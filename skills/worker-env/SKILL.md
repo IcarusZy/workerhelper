@@ -1,11 +1,15 @@
 ---
 name: worker-env
-description: Discover project environment connections (.env, application.yml/.properties), wire matching MCP tools via a two-layer registry, verify connectivity, and record an environment map. Triggered after greenfield bootstrap or worker-init, on request, or from worker-debug when server-side signals are needed.
+description: Set up project connections (.env, application.yml/.properties) on request or after an accepted setup offer. Configure MCP tools via a two-layer registry, verify connectivity and record an environment map.
 ---
 
 # Environment Setup
 
 Discover connection info in project config files, wire matching MCP tools into the current harness, verify, and persist what was learned to `docs/workerhelper/env.md`.
+
+## Reusing existing connections
+
+`worker-debug` and `worker-verify` can consult the existing map and use authorized tools directly. Recheck the target, access and permitted effects. A past connectivity result says nothing about the deployed revision or business outcome. If access is unavailable, keep the gap visible and continue safe local checks. Skip the setup workflow unless the user also requests or accepts setup and writes are allowed.
 
 ## Core Principles
 
@@ -38,13 +42,13 @@ Discover connection info in project config files, wire matching MCP tools into t
    Passwords: pass them as env entries sourced from the original variables when the harness supports expansion; when it does not, ask the user where the secret may live rather than writing plaintext. The `ssh` type writes a `Host` entry to `~/.ssh/config` (if missing) instead — the MCP reads it from there and needs no credentials.
 7. **Acquire when missing.** If the user has no working MCP for the type and confirms they want one: npx/uvx entries — the config write from step 6 is the installation. `npm -g` entries — show the install command, run it on confirmation. Never download binaries.
 8. **Verify.** Run each entry's `verify` step (mysql → `SELECT 1`; redis → `ping`; ssh → `checkConnectivity`; http → curl the base URL). Report results; record failures as `unverified`, do not retry silently.
-9. **Record.** Write or update `docs/workerhelper/env.md` — the environment map read by `worker-debug`'s remote log probe:
+9. **Record.** Update `docs/workerhelper/env.md` with the intended environment and connectivity result. Use safe aliases for sensitive targets. Omit secrets, raw logs and personal data.
 
    ```md
    # Environment Map
 
    ## Servers
-   - <alias>: <host> (<purpose>) — logs: <path>
+   - <alias>: <host or safe reference> (<environment and purpose>) — logs: <safe path or reference>
 
    ## Connections
    - <type> → <tool>, configured in <harness>, verified <date> | unverified
@@ -61,7 +65,7 @@ Server info usually lives nowhere in the repo, so discovery reads `docs/workerhe
 
 ## Mount Points
 
-This skill runs: (a) after `worker-greenfield` scaffolding passes its gate, (b) when `worker-init` completes on an existing project (offer once), (c) on explicit request, (d) when `worker-debug` needs server-side signals. Never on SessionStart — per-session automatic scanning is noise, not help.
+Offer setup once after `worker-greenfield` passes its scaffold checks or `worker-init` completes first inventory. Run on acceptance or explicit request. Never auto-run on SessionStart, debugging or verification.
 
 ## Anti-Patterns
 

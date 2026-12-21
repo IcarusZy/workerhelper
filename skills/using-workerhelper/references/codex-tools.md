@@ -21,14 +21,13 @@ implementer and reviewer sub-agents once they have finished their work.
 
 ## Sandbox write boundaries
 
-workerhelper writes its artifacts under `docs/workerhelper/` (the feature route
-map and per-task `design.md` / `plan.md` / `plan-fix{n}.md`). This directory
-must live **inside the open workspace**. If the Codex sandbox blocks a write
-outside the workspace, write within the workspace root and tell the user.
+Keep route maps and task records in the workspace under `docs/workerhelper/`.
+For a local-only handoff, use an allowed private location outside the repo.
+If unavailable, give the user a redacted inline handoff. Respect read-only
+requests even if the sandbox would permit edits.
 
-## No other mapping required
+## Handoff checks
 
-`worker-lookup`, `worker-init`, `worker-sync`, `worker-debug`, `design`, and
-`plan` only need read / edit / shell / grep / glob, which Codex provides
-natively. No per-skill tool mapping is needed beyond enabling `multi_agent`
-for `exec-plan`.
+Resolve the optional `scripts/workspace.mjs` relative to the installed
+`worker-handoff` skill. If it or Node.js is unavailable, follow the manual
+checks in that skill. No session hook or network access is required.

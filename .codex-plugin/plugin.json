@@ -1,7 +1,7 @@
 {
   "name": "workerhelper",
-  "version": "1.2.1",
-  "description": "WorkerHelper: doc-driven AI coding workflow suite. Mandatory routing rule: for ANY coding task (add/modify/fix/refactor a feature, code question, bug, test failure, crash, regression), load the worker-lookup skill FIRST to locate code via the feature route map, then follow its routing (small change -> exec-plan; medium/large/unclear -> design -> plan -> exec-plan; bugs -> worker-debug). Run worker-sync after feature changes.",
+  "version": "1.3.0",
+  "description": "For any coding task, load worker-lookup first to locate code and choose the workflow. Use worker-handoff to transfer or resume work, worker-debug for bugs, and worker-verify for acceptance checks. Small changes go to exec-plan. Larger changes go through design and plan first. After implementation, use worker-sync for changed or missing feature locations.",
   "author": {
     "name": "IcarusZy",
     "url": "https://github.com/IcarusZy"
@@ -20,8 +20,8 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "WorkerHelper",
-    "shortDescription": "Doc-driven AI coding workflow: locate code via route maps, route by task scale",
-    "longDescription": "WorkerHelper guides agent work through worker-lookup (code location via feature route map), design, plan, exec-plan, worker-debug, and worker-sync — scaling workflow depth by task size.",
+    "shortDescription": "Locate code, verify changes and hand off work across sessions",
+    "longDescription": "WorkerHelper maps features as you work, helps clarify requirements and checks behavior before and after a change. Hand off decisions, progress and open questions so a teammate or a new session can pick up the task.",
     "developerName": "IcarusZy",
     "category": "Developer Tools",
     "capabilities": [

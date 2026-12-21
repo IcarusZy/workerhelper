@@ -39,7 +39,10 @@ opencode plugin add git+https://github.com/IcarusZy/workerhelper.git
 - 小型明确修改 → `exec-plan`
 - 中大型或范围不清 → `design` → `plan` → `exec-plan`
 - 缺陷 → `worker-debug`
-- 功能变更完成后 → `worker-sync`
+- 在已有项目中首次接到具体任务 → `worker-init` 仅盘点相关模块。可以主动要求全量盘点
+- 生成交接或只查看任务进度 → 直接使用 `worker-handoff`，跳过项目盘点
+- 继续原有编码任务 → `worker-lookup` 先调用 `worker-handoff` 核对范围和现场，再定位代码
+- 实现完成后 → `worker-sync` 更新已变动或新确认的缺失位置
 
 ## 更新
 

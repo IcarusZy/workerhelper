@@ -9,24 +9,24 @@ Transform a confirmed design or clear requirements into an executable plan.
 
 ## Core Principles
 
-- Only plan modifications within the confirmed scope; do not expand the design scope.
+- Only plan modifications within the confirmed scope.
 - Task order must serve the minimal correct implementation.
 - Each task should specify the files involved and verification method.
 - Determine task relationships to help the execution phase decide on order, merging, or parallelism.
-- Do not re-discuss requirement validity; do not rewrite `design.md`.
+- Preserve settled choices and leave `design.md` unchanged.
 
 ## Workflow
 
-1. Read the confirmed `design.md`, user's clear requirements, `worker-lookup` output, and necessary code context.
-2. Confirm whether the input is sufficient for planning; if blocking information is missing, ask only the most critical question at a time with 2-3 reference options.
-   - `design.md` is only considered confirmed after the user has explicitly confirmed the solution.
-   - When the user provides clear requirements directly without needing design, `design.md` is not required to generate a plan.
-   - If an unconfirmed design exists and the requirements are not clearly a small task, stop and request user confirmation before generating `plan.md`.
-3. Break down execution tasks in dependency order.
-4. Assign stable task IDs (e.g., `T1`, `T2`) to each task, listing file scope, modification objectives, and verification method upon completion.
+1. Read the confirmed design or direct requirements, `worker-lookup` results and relevant code.
+   - On resume, reuse the matched directory and check any existing plan, fix plans and unresolved issues against the reconciled scope. Preserve IDs, progress and blockers. Update only affected tasks when planning is requested. If the plan already covers the work, reuse it.
+2. Use a design only after the user has confirmed the solution. For an unconfirmed design on a nontrivial task, obtain confirmation before generating `plan.md`. Clear direct requirements can stand alone.
+   - Check any relevant `Constraints` and `References`. Resolve factual gaps from code. Keep inferences and open choices distinct from requirements. If a blocking choice remains, state the impact and ask the most important question first with options and a recommendation. Block only dependent work.
+3. Identify the acceptance scenarios, including protected behavior and exceptional paths. Keep existing scenario IDs. For new multi-scenario plans without a design assign stable IDs (`S1`, `S2`, …) and briefly define each in the summary. A single case or older material can use its existing wording or section link without migration.
+4. Break work into stable tasks (`T1`, `T2`, …) in dependency order. Link each relevant task to its scenarios and specify what to change, preserve and check. Carry over applicable reuse limits and side effects to avoid, citing the evidence. Ensure every in-scope scenario has a task and an observable check, including shared checks across tasks.
+   - Plan risk-based checks for `worker-verify` before and after changes. Identify reusable reproductions, required conditions and alternatives if integration is unavailable. For fixes include a focused regression case. Leave execution and results to `exec-plan`.
 5. Determine task relationships: dependencies, shared files, shared context, degree of independent verifiability, and potential conflict points.
-6. Determine whether `worker-sync` is needed and include it in the plan.
-7. Write the plan to `plan.md` in the task directory, or output directly when the user only needs a lightweight plan.
+6. Include `worker-sync` in the plan for changed locations or missing routes confirmed in code. An initial scaffold uses `worker-greenfield`'s map after its verification gate.
+7. Write `plan.md` in the task directory when authorized. For read-only or lightweight requests give the plan inline.
 
 ## Task Relationships
 
@@ -50,13 +50,14 @@ Relationship determinations must serve the execution phase's task ordering, merg
 ## Tasks
 - [ ] T1: ...
   - Files: ...
-  - Change: ...
-  - Verify: ...
+  - Scenarios: S1, S2
+  - Change: <goal, protected behavior and relevant reuse limits>
+  - Verify: <test or manual action and expected result for each scenario>
   - Depends on: none / ...
 
 ## Verification
-- Commands: ...
-- Manual checks: ...
+- Baseline and recheck: <relevant commands or observations, conditions>
+- Manual or fallback checks: <what each can establish, remaining gaps>
 
 ## Task Relationships
 - Strongly related: none / T1 + T2 (reason)
@@ -74,29 +75,8 @@ Relationship determinations must serve the execution phase's task ordering, merg
 
 ## Output Requirements
 
-- By default, write to `plan.md` in the same task directory as `design.md`.
+- For a saved plan, use `plan.md` in the same task directory as `design.md`.
 - If no task directory exists, default to `docs/workerhelper/yyyy-MM-dd-{taskName}/plan.md`.
-- In task directory naming, use the current date; `taskName` should be a short kebab-case string; Chinese task names should be converted to a stable English or pinyin summary; if the directory already exists, append a sequence number like `-2`, `-3`, etc.
-- `plan.md` is the input file handed off to the `exec-plan` skill.
-- Each task in `plan.md` must have a stable task ID; task relationships, fix plans, and execution summaries must reference these IDs.
-- `plan.md` must include task relationship determinations, indicating whether tasks are strongly related, weakly related, independent, or have conflict risks.
-- Determine whether `worker-sync` is needed subsequently.
-
-## Exit Conditions
-
-- Execution order has been clarified.
-- Each task has file scope and verification method.
-- Task relationships and conflict risks have been determined.
-- Route-sync needs have been determined.
-- Next step clearly points to `exec-plan` or waiting for user confirmation.
-
-## Anti-Patterns
-
-| Excuse | Reality |
-|---|---|
-| "I'll just figure it out as I go" | Implementation without a plan leads to scope drift, forgotten edge cases, and incomplete verification. A 5-minute plan saves hours of rework. |
-| "The tasks are too interdependent to plan separately" | Interdependence is exactly what task relationships document — sequential deps, shared files, conflict risks. Planning makes the interdependence visible and manageable. |
-| "This is a small plan, I don't need task IDs" | Stable task IDs enable fix plans, review references, and completion tracking. Even 3 tasks benefit from `T1`, `T2`, `T3`. |
-| "I'll write the plan after I finish implementation" | A post-hoc plan documents nothing useful and can't prevent mistakes. Plans serve the implementation, not the record. |
-| "The design already tells me what to do" | Design says what and why. Plan says in what order, with what files, and how to verify each step. They serve different purposes. |
-| "Task relationships are obvious, I'll skip documenting them" | Obvious to you now is not obvious to the sub-agent (or future you) executing the plan. Write them down. |
+- Only for a new task, use the current date and a short kebab-case name (stable English or pinyin for Chinese). On a name collision append `-2`, `-3`, etc. Resume in the existing directory even on another day.
+- Keep task IDs consistent across relationships, fix plans and execution summaries. Carry scenario IDs and open checks into `exec-plan`.
+- Continue to `exec-plan` only for authorized implementation. Stop after reporting the plan for planning-only requests.

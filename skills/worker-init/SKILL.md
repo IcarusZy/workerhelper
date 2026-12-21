@@ -1,20 +1,18 @@
 ---
 name: worker-init
-description: Create the feature route map for the first time and write initial entries. Only triggered when the route map does not exist and the current task requires code location. Routes to worker-greenfield instead when the directory holds no project or the user intends a new one.
+description: Start a progressive feature route map for a coding task in an existing project, or run a requested full inventory even when a map exists. Route new projects to worker-greenfield.
 ---
 
 # Route Init
 
-Create the feature route map for the first time: a full-project inventory (user-guided on which modules matter), organized as a feature→file lookup — single file for small projects, or a master index + per-module files for large ones (progressive disclosure, token-efficient).
+Record where to start reading for a feature. Choose inventory scope independently of the file layout.
 
 ## Core Principles
 
-- **First time = full inventory; daily maintenance is incremental.** First-time creation scans the whole project to build a complete baseline. Subsequent updates go through `worker-sync`, not re-init.
-- **Scan broad, record lean.** Identify every feature across the project, but each entry records only what is needed to locate code next time (entry / core / tests / necessary notes). The map is a "what to read first" lookup — NOT a full code index or knowledge base.
-- **Let the user steer depth.** Ask which modules are CORE (inventory deeply) vs LEGACY/ABANDONED (skip or cover lightly), so dead code does not waste effort or pollute the map.
-- **Feature = a capability, not a module.** One feature = one thing a future change would target (e.g., "user login", "Agent creation and run"). Modules are the optional grouping layer ABOVE features.
-- **Ground every entry in real code.** Read the files before recording; unconfirmed locations are marked `uncertain` or omitted — never fabricated.
-- **Do not force low-quality entries.** If the current task is a non-feature (typos, formatting, dependency upgrade, pure docs), still create the base map and explain — do not pad it with noise.
+- **Progressive by default for a concrete task.** Identify project structure from top-level signals, then inspect only the target capability and necessary dependencies. Skip unrelated modules and project-wide priority questions.
+- **Full inventory** on explicit request or standalone initialization without a task. Merge verified additions and corrections into an existing map. Preserve user notes, existing layout and excluded legacy areas.
+- Skip inventory for discussion, creating or inspecting a handoff and unresolved resume targets. For read-only requests, return temporary findings to `worker-lookup` without writing any files.
+- **Keep it lean.** Read code before recording locations. Skip progressive map creation for non-feature changes (e.g. typos, formatting) with no useful location to record.
 
 ## Route Map Location
 
@@ -30,22 +28,21 @@ In directory mode:
 
 ## Workflow
 
-0. **Three-way branch BEFORE inventorying.** This skill is entered when no route map exists; first decide what the CURRENT directory holds. Judge ONLY by top-level entries of the cwd — well-known manifests (`package.json`, `pom.xml`, `build.gradle`, `pyproject.toml`, `requirements.txt`, `go.mod`, `Cargo.toml`, `*.csproj`) or source directories with real code (`src/`, `app/`, `lib/`). **Never recurse into other folders, and never scan parent or sibling directories hunting for "the real project"** — the route map belongs to this directory or nowhere.
+0. **Three-way branch BEFORE inventorying.** Judge the current workspace by top-level signals such as a manifest (`package.json`, `pom.xml`, `pyproject.toml`, `go.mod`), source roots (`src/`, `app/`, `lib/`), known service directories or an existing route map. Never search parent or sibling directories for a different project.
    - **Existing project** (project signals at the top level) → continue with the inventory workflow below.
    - **No project signals** (directory empty; only README / `.git` / license; or top level holds just non-project files) → ask once, in the user's language: "This directory holds no project — starting a new one here?" On confirmation, load `worker-greenfield` and stop this skill.
    - **Stated intent** (the session expresses new-project intent: "新建项目 / 从零 / new project / scaffold") → load `worker-greenfield` and stop this skill.
    - If the cwd is obviously not a workspace (a user home directory, a system path — recognizable from entries like `NTUSER.DAT`, `AppData`, `Desktop`), say so and ask whether to create the project here or in a subdirectory. Never inventory such a directory, and never go looking elsewhere for a project.
 
    When in doubt, ask — never scaffold on a guess.
-1. Confirm the route map does not exist: check `docs/workerhelper/feature-routes.md` and `docs/workerhelper/feature-routes/`.
-2. Full-project scan to identify modules and features. Follow **Scan Priority** below — do not open every file.
-3. Ask the user ONE consolidated question: which modules are CORE (inventory deeply) vs LEGACY/ABANDONED (skip or cover lightly). Proceed even if the user has no preference.
-4. Decide structure by size (single file vs directory mode).
-5. Write the Project Overview (type, main entry, core directories, global test entry).
-6. Write feature entries — grouped by module, or flat under a `## Features` heading for small projects. For each feature record Description + Entry + Core (+ Tests when non-obvious; + feature-specific extra location fields only when they affect locating). See **Feature Entry Fields**.
-7. Mark unconfirmed locations `uncertain`; never fabricate.
-8. Return to `worker-lookup` and set coverage to `partial` (the map now exists; worker-lookup refines per task).
-9. Optional glossary: if `docs/workerhelper/glossary.md` does not exist, offer ONCE to extract a seed glossary from the domain terms observed during the scan (format defined in `worker-greenfield`). If declined or the project has no evident domain vocabulary, skip silently. Optionally offer the `worker-env` mount (environment discovery / MCP wiring) once here.
+1. Check both map locations. For ordinary work with an existing map, return to `worker-lookup` for targeted lookup and later `worker-sync`. A feature miss alone never triggers a full inventory.
+2. Choose scope and follow **Scan Priority** within it:
+   - `progressive` — start from the named feature, file, route, stack frame or failing test. Follow concrete links across modules only as needed. For example, trace customer search into its shared query helper and tests, leaving contract approval for a later task.
+   - `full` — identify modules across the project. Ask once about CORE vs LEGACY/ABANDONED modules if priorities are unknown, then cover all intended features. If the user has no preference, proceed using project evidence.
+3. For a new map choose the layout by projected size. For a full expansion reuse existing files, including a directory's `README.md` index when used. Merge by feature and verified location. Avoid duplicate entries and never infer deletion from an unscanned area.
+4. In the overview or master index record `Inventory: progressive` or `Inventory: full`, known project type, entry points, core directories and test entry. Mark full only after covering the agreed scope. For an interrupted scan retain progressive scope and mention gaps. Write the features confirmed within scope. In directory mode add only inventoried modules to the index and count recorded features.
+5. On first setup, optionally offer a seed glossary for observed domain terms (see `worker-greenfield`) if absent, and offer `worker-env` once. Keep optional setup out of the task's critical path.
+6. Return the findings to the calling `worker-lookup` for an independent task coverage assessment. For standalone inventory, report scope, files and any omissions.
 
 ## Scan Priority
 
@@ -86,6 +83,7 @@ Flat layout — features directly under `## Features`:
 # Feature Route Map
 
 ## Project Overview
+- Inventory: progressive | full
 - Type: ...
 - Main entry: `...`
 - Core directories: `...`
@@ -108,6 +106,7 @@ If the small project has several distinct modules, replace `## Features` with on
 ```md
 # Feature Route Index
 
+- Inventory: progressive | full
 - Type: ... | Main entry: `...` | Test entry: `...`
 
 - `{module}.md` — {one-line module summary} ({n} features)
@@ -131,21 +130,19 @@ If the small project has several distinct modules, replace `## Features` with on
 
 Before returning to `worker-lookup`, confirm:
 
-- Route map created at the right location (single file or directory mode).
-- Project Overview filled (type, main entry, core dirs, test entry).
-- Every core module's features have entries; legacy modules skipped or lightly covered per user guidance.
-- Each entry has at least Description + Entry + Core; Tests present when non-obvious; extra fields only where relevant.
+- Layout preserved and inventory scope recorded for new or expanded maps.
+- Confirmed feature locations recorded within scope.
+- Each entry has a Description and verified Entry or Core. Include both where known and Tests when non-obvious.
 - Unconfirmed locations marked `uncertain`; nothing fabricated.
-- (Directory mode) master `index.md` lists module → file + summary + feature count.
-- Hand off to `worker-lookup` with coverage `partial`.
+- (Directory mode) the active index lists module → file + summary + feature count.
 
 ## Anti-Patterns
 
 | Excuse | Reality |
 |---|---|
-| "First-time setup should only cover the current task's feature" | A per-task map stays tiny and never helps the next task. First time = full inventory (user-guided) to build a reusable baseline. |
+| "I should inventory the whole repository for a local fix" | Map the feature and its dependencies. Verify unmapped paths as the next task requires. |
 | "Full inventory means documenting every file" | Scan broad to FIND every feature; RECORD only locate-essential info per feature. The map is a lookup, not an index. |
-| "I'll just scan everything, including legacy modules" | Ask the user which modules are core vs legacy first — dead code wastes effort and pollutes the map. |
+| "I should scan legacy modules too" | Respect task boundaries and legacy exclusions. |
 | "This feature is small, I'll skip it" | If it is a real capability someone might change, record it leanly. Skip only true non-features (typos, formatting). |
 | "I can't confirm the entry, so I'll guess" | Mark `uncertain` or omit. Fabricated locations send future tasks to the wrong file. |
 | "One big file is fine even for this project" | A huge single file forces the AI to read everything each lookup. Use directory mode + index for progressive disclosure. |

@@ -8,8 +8,7 @@
   "plugins": [
     {
       "name": "workerhelper",
-      "description": "Doc-driven AI coding workflow: locate code via feature route maps, route execution by task scale.",
-      "version": "1.0.0",
+      "description": "Map features as you work, choose a workflow by task size, verify changes and hand off tasks across sessions.",
       "source": "./",
       "author": {
         "name": "IcarusZy",

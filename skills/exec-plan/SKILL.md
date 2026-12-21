@@ -7,39 +7,52 @@ description: Execute plan.md or implement small, located changes within the Work
 
 Execute `plan.md`, or directly implement code modifications for small, clear tasks.
 
+## Check write scope first
+
+- For verification alone use `worker-verify` **Check only**. For review alone report findings. Both stop without edits, plan updates or sync.
+- For **project note maintenance alone**, follow **Project notes** in the `worker-lookup` skill's `references/reuse.md`. Create or edit only the explicitly requested entries in `docs/workerhelper/references.md` or `docs/workerhelper/constraints.md`. Leave every other file untouched, including progress records, plans and issue logs. Skip `worker-sync` even if lookup confirmed missing routes. Verify the entries and diff with read-only checks, report changes or gaps inline and stop here.
+- For implementation, including requests that also ask for project notes, follow the workflow below.
+
 ## Core Principles
 
 - Prioritize making the minimal correct change.
 - When a plan exists, follow the plan; for small tasks without a plan, form a brief internal execution note first, and briefly describe it to the user if necessary.
-- Only pause for blocking issues; non-blocking uncertainties are recorded as Assumptions and execution continues.
-- Modifications must be verified after completion; when verification is not possible, explain the reason.
-- After adding, deleting, or changing feature behavior, refactoring, or fixing critical bugs, must determine whether the change affects feature entries, core implementations, or critical test entry points; only proceed with `worker-sync` when changes are confirmed.
+- Continue independent work. Record non-blocking uncertainties as assumptions. Keep decisions affecting acceptance or risk open until resolved.
 - Sub-agents must be used for all plan-based execution; even when tasks must be executed serially with no parallelizable groups, delegate implementation to sub-agents whenever the plan involves extensive code changes. The main thread must not implement code directly for plan-based execution — it only divides, dispatches, reviews, and integrates.
 - The main thread is responsible for sub-agent task division, integration, final judgment, and user delivery.
 - After implementation is complete, a task review must be performed to prioritize finding omissions, regression risks, and verification gaps.
 - For anything other than small, localized, low-risk changes, a dedicated review sub-agent must be launched after completing medium-to-large changes; the main thread is responsible for reviewing the audit conclusions and handling confirmed issues.
-- **Verification gate**: No completion claim without running the verification command and reading its output fresh. You must not claim "tests pass," "verification passed," or "task complete" based on memory, assumptions, or sub-agent self-reports. Run the command. Read the output. Then claim the result. This is non-negotiable.
+- **Verification gate** — The main thread runs the required checks on the integrated changes and reads fresh output before claiming success. For manual checks, require direct observations. Memory, past reports and sub-agent summaries cannot establish completion.
 
 ## Workflow
 
-1. Read context:
-    - When a task directory exists, read `design.md`, `plan.md`, and the latest `plan-fix{n}.md`.
+1. Read context.
+    - On resume, keep the reconciled scope, task IDs and ownership boundaries from `worker-handoff`. Compare saved status with actual changes. Continue the first unfinished, unblocked item in scope.
+    - In the matched task directory read the available `design.md`, `plan.md`, latest `plan-fix{n}.md`, `unresolved-issues.md` and `verification.md`.
     - `plan-fix{n}.md` is determined as latest by the highest number; before execution, check unfinished items in `plan.md` and all `plan-fix*.md` — actual execution follows the latest fix plan and unclosed issues.
-    - When loaded from `worker-debug`, read the worker-debug debug summary (root cause, divergence point, fix direction, affected files) as the execution note.
-    - For small direct changes, read the `worker-lookup` results and related code.
-2. Read task relationships in `plan.md`; for small tasks without `plan.md`, execute on the main thread by default unless complexity is discovered that requires splitting.
-3. When executing a `plan.md`, sub-agents are required — formulate sub-agent task groupings based on task relatedness; even serial-only execution must use sub-agents for implementation. Only small tasks without a plan may execute directly on the main thread.
-4. Output or maintain a brief task list covering only the modifications and verifications to be done this time; small tasks default to internal maintenance unless the user needs it or the task risk warrants explanation.
-5. Execute code modifications, maintaining original style without opportunistic refactoring.
-    - When adding new logic, consider writing a failing test first to confirm the test catches the issue, then implement the fix to make it pass. This applies especially to bug fixes (ensure the test reproduces the bug before fixing) and new feature behavior (ensure the test defines the expected contract before coding). This is a guideline, not a hard gate — for trivial one-liners or purely mechanical changes, direct implementation is acceptable.
-6. Run related verification: prioritize tests, type checking, lint, or the minimal commands that can prove the changes are correct.
-    - The verification gate applies here: run the command, read the output fresh, and confirm it passes before claiming success. Do not trust memory, assumptions, or sub-agent self-reports.
-7. Perform task review: check against `design.md`, `plan.md`, actual diff, and verification results for omissions, risks, and test gaps.
-8. Check results:
-    - Pass: proceed to completion summary.
-    - Clear bug or omission (found during review): fix directly and verify again.
-    - Still unresolved after multiple rounds: if a task directory exists, write to `unresolved-issues.md`; for small tasks without a task directory, explain the blocking reason in the summary.
-9. Determine worker-sync: `yes` / `no` / `uncertain`. If feature entries, core implementations, or critical test entry points are confirmed to have changed, proceed to load `worker-sync` to complete the sync check; if `no`, explain the reason why sync is not needed.
+    - For an authorized fix after `worker-debug` establishes the root cause, use its evidence, divergence point, fix direction and affected files as the execution note.
+2. Identify the tasks, dependencies and checks in scope. If only implementation checks remain, go to step 5. Otherwise apply **Before changing behavior** below, including for small edits and fixes.
+3. Before editing or delegating changes, use `worker-verify` **Baseline** for the risks at hand. Reuse applicable reproduction evidence. On resume, preserve the original comparison point.
+4. Follow **Sub-agent Execution Rules** below. Preserve local style and avoid unrelated refactoring. For new behavior prefer a test of the contract first. For corrections follow the regression steps below.
+5. Use `worker-verify` **Verify** after integration. Repeat comparable checks under the same conditions and verify each affected scenario and protection. For a new scaffold retain the `worker-greenfield` install, startup and smoke checks.
+6. Decide completion by scenario. A passing build alone cannot verify business behavior.
+    - Leave affected work open for failed, partial or unavailable acceptance checks. Give the reason, available evidence and next check. Report unrelated pre-existing failures separately, without claiming the full suite passes. If attribution is uncertain, say so.
+    - At each completion or blocker, even before verification, update the corresponding task in the existing writable plan or fix plan. Keep small results inline. Link to the task's `verification.md` only when retained under `worker-verify`.
+7. Review the actual diff and evidence against the requirements and plan. For in-scope omissions or regressions, follow **Corrections** and recheck affected scenarios. Track remaining issues under **Fix Plan Rules**.
+8. For an initial scaffold, leave mapping to `worker-greenfield` after its gate passes. Otherwise assess `worker-sync` for changed or confirmed missing entries, core locations and critical tests, including unchanged paths from lookup. For `yes` or `uncertain`, load it to check the relevant entries. For `no`, explain why.
+
+## Before changing behavior
+
+- Use the approved scenarios and their IDs (`S1`, `S2`, …). For older records or direct work, use the applicable requirement or short case description. Identify the expected change, what must stay true and how to check both. No document migration is needed.
+- Reuse relevant `References` and `Constraints` from lookup. If a rule or example needs checking, use `references/reuse.md` relative to the `worker-lookup` skill, filling only gaps such as those discovered after diagnosis. Verify candidate scope and side effects before reuse. With no reliable example, say so and follow the confirmed contract.
+- Compare the intended outcome with actual callers, guards and downstream effects. Existing behavior alone cannot settle a business rule. If evidence reveals an unresolved choice affecting acceptance or risk, pause affected edits even for a one-line fix. Explain the impact, ask for the decision with a recommendation and use `design` if broader clarification is needed.
+
+## Corrections
+
+- For a user correction, review finding or failed check, confirm the affected case and scope. Use `worker-debug` for unexplained failures before repair. Prefer a verified existing API that preserves the required behavior and avoids unwanted effects. For example, a preview can reuse a render function while skipping the send step.
+- Within scope, reuse or add a focused regression test. Observe it fail for the intended reason before the fix, then pass afterward. Recheck protected cases. If that sequence is unsafe or unavailable, record what was actually observed and the remaining gap.
+- Keep a one-off exception local. For a recurring problem with a confirmed rule, suggest a check that flags only new violations, with an example of what should still pass. Assess legacy cleanup, shared API changes and new dependencies separately. Do not introduce these changes or enforce a new rule without authorization.
+- Update `constraints.md` or `references.md` only on explicit request under **Project notes** in `worker-lookup`'s `references/reuse.md`. Keep the route map limited to locations.
 
 ## Sub-agent Execution Rules
 
@@ -57,27 +70,18 @@ Then determine grouping and execution order based on task relatedness:
 - Tasks with conflict risk must not edit the same file in parallel; assign them to a single sub-agent for serial execution, and the main thread reviews the diff afterward.
 - Exploration, implementation, test supplementation, and review can be split, but implementation and testing of the same behavior chain should usually be combined unless test boundaries are completely independent.
 
-Sub-agent tasks must include clear input files, modification scope, prohibited areas, expected output, and verification method. Sub-agents can only be responsible for exploration, localized implementation, test supplementation, verification, or review suggestions; the main thread must review their results, handle integration conflicts, run final verification, and bear final delivery responsibility.
+Give each sub-agent the relevant task and scenario IDs, inputs, permitted files, exclusions, constraints, reuse limits, expected output, baseline evidence and checks. Delegate only exploration, scoped edits, tests, verification or review. The main thread reviews results, resolves integration conflicts, runs final verification and delivers the outcome.
 
 ## Small Task Execution Note
+
+Keep only relevant details in context. A single line is enough for a mechanical edit.
 
 ```md
 # Brief Execution Note
 
-## Objective
-- ...
-
-## Modification Scope
-- ...
-
-## Verification Method
-- ...
-
-## Execution Strategy
-- Sub-agent usage: required (plan-based) / default none (small, no plan)
-- Task grouping: none / ...
-
-## WorkerSync
+- Scope and scenario: <files, expected change, behavior to preserve>
+- Constraints and references: <evidence, reuse limits, open choices>
+- Verification: <baseline if relevant, check, observed outcome or gap and next step>
 - Need worker-sync: yes / no / uncertain
 ```
 
@@ -89,16 +93,16 @@ A review must be conducted after implementation and verification. The review has
 
 Must be completed before Stage 2. Do not review code quality until spec compliance is confirmed.
 
-1. Requirement coverage: Whether each task in `plan.md` is completed, and whether incomplete items have clear reasons.
-2. Behavioral risks: Whether unplanned behavior changes, boundary omissions, compatibility issues, or error handling gaps have been introduced.
-3. Route map impact: Whether changes involve feature entries, core implementations, or critical test entry points that require `worker-sync`.
+1. Requirement coverage: Match each applicable scenario in the plan or note to the diff and fresh evidence. Explain open items.
+2. Behavioral risks: Check preserved behavior, rejected actions, excluded side effects, compatibility and failure handling.
+3. Route map impact: Check changed and confirmed missing routes, including unchanged paths found by a targeted scan.
 
 ### Stage 2: Code Quality Review
 
 Only proceed after Stage 1 passes.
 
 4. Code scope: Whether unrelated files were modified, whether opportunistic refactoring occurred, whether the user's existing unrelated changes were touched.
-5. Verification adequacy: Whether tests, type checking, lint, or manual verification cover the current risks; whether reasons for inability to verify are credible. The verification gate must have been passed — fresh command output must be present.
+5. Verification adequacy: Check fresh evidence against the risks. Flag missing assertions, unexplained failure changes or gaps in regression coverage.
 
 ### Review Sub-Agent
 
@@ -106,9 +110,7 @@ For anything other than small, localized, low-risk changes, a dedicated review s
 - Performs both Stage 1 and Stage 2 reviews.
 - Is only responsible for discovering issues and risks, not for directly modifying files.
 - Must be given context: task list, actual diff, verification output, design/plan docs.
-- The main thread must review its conclusions, fix confirmed issues directly and verify again, and record non-blocking risks in the summary or fix plan.
-
-When the review discovers confirmed issues, prioritize fixing them directly and verifying again; only generate `plan-fix{n}.md` when there are plan omissions, unmet acceptance criteria, clear regression risks, or test gaps requiring separate tracking.
+- The main thread reviews the findings, coordinates in-scope corrections under the execution rules, verifies again and records remaining risks in the summary or fix plan.
 
 ### Review Red Flags
 
@@ -126,13 +128,13 @@ When it is discovered during execution that the change scope significantly excee
 2. Explain the escalation reason to the user: originally expected impact scope vs. actually discovered impact scope.
 3. Recommend loading the `design` skill first to confirm the solution, then loading the `plan` skill to generate `plan.md` before continuing.
 
-Small scope fluctuations (modifying 1-2 more files, adding minor boundary handling) do not require escalation — execute directly and explain.
+Minor adjustments within confirmed behavior and risk boundaries can proceed with a brief explanation.
 
 ## Fix Plan Rules
 
-- Only generate `plan-fix{n}.md` when a `plan.md` exists and plan omissions, unmet acceptance criteria, clear regression risks, or test gaps are discovered.
-- `plan-fix{n}.md` must reference stable task IDs from `plan.md`; new fix tasks can continue using stable IDs like `F1`, `F2`, etc.
-- Small tasks typically do not generate fix plans — fix directly and explain in the summary.
+- Only generate `plan-fix{n}.md` when a `plan.md` exists and plan omissions, unmet acceptance criteria, clear regression risks or test gaps require separate tracking.
+- Give each fix a stable ID such as `F1`. Link it to the original task (`T1`) and scenario (`S1` or the original wording). Identify the gap, behavior to preserve and required recheck. Record results against the same IDs.
+- For a clear, authorized small fix without a plan, correct it directly and explain in the summary.
 - Fix limit defaults to 3 rounds. The user can override the default by "relaxing the fix limit" or specifying a specific number. When a task directory exists, it must be recorded in `unresolved-issues.md`; for small tasks without a task directory, record in the summary.
 
 ## Completion Checklist
@@ -140,17 +142,18 @@ Small scope fluctuations (modifying 1-2 more files, adding minor boundary handli
 Before completion, confirm:
 
 - Tasks in the plan or execution note are completed, or incomplete reasons are clearly listed.
-- When a task directory exists, task completion status in `plan.md` or the latest `plan-fix{n}.md` has been maintained.
+- Update status in the existing writable plan or fix plan where applicable.
 - Sub-agent usage has been determined based on complexity, task grouping based on relatedness is complete, and all sub-agent results have been reviewed.
 - Task review is complete: Stage 1 (spec compliance) passed, then Stage 2 (code quality) passed. For medium-to-large changes, a dedicated review sub-agent has been launched and its conclusions reviewed.
-- **Verification gate passed**: verification command was run, fresh output was read, and it confirmed success. No completion claims based on memory, assumptions, or sub-agent self-reports.
+- **Verification gate passed** for each item claimed complete.
 - Issues found in review have been fixed or recorded.
-- Related verification has been run, or the reason for not running it has been explained.
 - Whether worker-sync is needed for this change has been determined; if `yes` or `uncertain`, `worker-sync` has been loaded to complete the sync check.
 - If worker-sync was executed, the final summary must include the actual sync results and modified route map files; if unable to complete, explain the failure reason or unconfirmed content.
 - No unrelated files were modified, and the user's existing changes were not reverted.
 
 ## Output Format
+
+Use only relevant fields. For small changes summarize the outcome, checks and any gaps briefly. Keep scenario IDs with results and flag any work left open.
 
 ```md
 # Execution Summary
@@ -162,8 +165,10 @@ Before completion, confirm:
 - `path/to/file`: modification description
 
 ## Verification
-- Command: ...
-- Result: passed / failed / not run (reason)
+- Task and scenario: <IDs or short case, expected outcome>
+- Check and evidence: <command or observation, tested version or local state>
+- Comparison: <baseline and changes, or why attribution is unknown>
+- Result: <actual outcome, passed / failed / partial / not run, reason and next check for gaps>
 - Verification gate: passed (fresh output confirmed) / not passed / not applicable (reason)
 
 ## Execution Strategy
@@ -196,5 +201,5 @@ Before completion, confirm:
 | "I'll skip the review sub-agent, this isn't that complex" | Medium-to-large changes always benefit from a second look. The review sub-agent catches omissions and regressions that the implementer is blind to after writing the code. |
 | "The plan already had review built in" | Plan review (design-time) and code review (implementation-time) catch different classes of issues. Both are needed. |
 | "I'll just refactor this one thing while I'm here" | Opportunistic refactoring risks introducing new bugs, expanding scope, and confusing review. Stick to the planned changes only. |
-| "I need to add a test for this later, let me just finish the fix" | Unless the change is trivial or purely mechanical, you didn't confirm the test catches the original issue. Write the failing test before the fix. |
+| "The regression test passed after the fix" | State whether the test also caught the original issue. A passing test alone cannot prove that. |
 | "The worker-sync can wait" | Delayed worker-sync = stale route map = slower lookups for the next task. Do it now while context is fresh. |
